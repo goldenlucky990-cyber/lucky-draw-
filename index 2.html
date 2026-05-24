@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GOLDEN DRAW - PRO SYSTEM</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root { --gold: #ffcc00; --blue: #00d4ff; --green: #39ff14; --red: #ff3131; }
+        body { background: #050505; color: #fff; text-align: center; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 5px; }
+        .card { background: #111; border: 1px solid #222; border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+        input, select { width: 100%; padding: 10px; margin: 5px 0; background: #000; color: #fff; border: 1px solid #333; border-radius: 8px; font-size: 14px; box-sizing: border-box; }
+        .btn { border: none; padding: 12px 5px; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; text-transform: uppercase; font-size: 11px; }
+        .btn-green { background: var(--green); color: #000; }
+        .btn-blue { background: var(--blue); color: #fff; }
+        .btn-gold { background: var(--gold); color: #000; }
+        .btn-red { background: var(--red); color: #fff; }
+        .timer-box { background: #000; border: 1px dashed #444; padding: 12px; margin-bottom: 10px; border-radius: 10px; }
+        .timer-box b { color: var(--green); font-size: 26px; font-weight: 900; }
+        .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        .res-item { background: #111; padding: 12px 5px; border-radius: 12px; border: 1px solid #222; border-bottom: 3px solid var(--gold); }
+        .res-item b { display: block; font-size: 32px; color: var(--gold); font-weight: 800; }
+        .bet-container { border: 1px solid var(--gold); padding: 15px; border-radius: 15px; background: #000; margin-bottom: 10px; }
+        
+        #mainApp, #adminArea, #regScreen, #loginScreen { display: none; }
+        
+        .list-container { max-height: 200px; overflow-y: auto; background: #000; text-align: left; padding: 10px; font-size: 12px; border-radius: 10px; border: 1px solid #222; }
+        .draw-header { background: #222; padding: 5px; margin-top: 10px; color: var(--gold); font-size: 12px; font-weight: bold; border-radius: 5px; }
+        .user-detail-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; border-bottom: 1px solid #222; padding-bottom: 2px; }
+    </style>
+</head>
+<body>
+
+    <div id="loginScreen" style="margin-top: 50px;">
+        <div class="card">
+            <h1 style="color:var(--gold);">GOLDEN DRAW</h1>
+            <input type="text" id="loginID" placeholder="User ID">
+            <input type="password" id="loginPass" placeholder="Password">
+            <button class="btn btn-gold" onclick="login()">LOGIN</button>
+            <p onclick="toggleView('regScreen', 'loginScreen')" style="color:var(--blue); font-size:12px; margin-top:15px; cursor:pointer;">Naya Account Banayein</p>
+        </div>
+    </div>
+
+    <div id="regScreen" class="card">
+        <h2 style="color:var(--blue)">REGISTER</h2>
+        <input type="text" id="regID" placeholder="Nayi User ID">
+        <input type="password" id="regPass" placeholder="Naya Password">
+        <select id="regBank"><option>EasyPaisa</option><option>JazzCash</option><option>SadaPay</option><option>Habib bank</option><option>Meezan bank</option><option>Faisal bank</option><option>Bank Account</option></select>
+        <input type="text" id="regAcc" placeholder="Account Number">
+        <button class="btn btn-green" onclick="register()">CREATE ACCOUNT</button>
+        <p onclick="toggleView('loginScreen', 'regScreen')" style="color:#777; margin-top:10px; cursor:pointer;">Back to Login</p>
+    </div>
+
+    <div id="mainApp">
+        <div style="display:flex; justify-content:space-between; padding: 5px;">
+            <span style="font-size:11px; color:var(--blue)">USER: <b id="displayID">--</b></span>
+            <button onclick="logout()" style="background:var(--red); color:#fff; border:none; padding:4px 10px; border-radius:5px; font-size:10px;">LOGOUT</button>
+        </div>
+
+        <div class="card" style="border-left: 5px solid var(--green);">
+            <div style="font-size:10px;">YOUR BALANCE</div>
+            <h2 style="font-size:35px; margin:5px 0;">Rs <span id="userBalance">0</span></h2>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+                <button class="btn btn-green" onclick="showDepositInfo()">Deposit</button>
+                <button class="btn btn-blue" onclick="alert('Withdrawal request WhatsApp par bhejein.')">Withdraw</button>
+            </div>
+            <button class="btn" style="background:#222; color:#fff; margin-top:5px;" onclick="toggleHistory()">Transaction History</button>
+            <div id="userHistoryBox" style="display:none; margin-top:10px;"><div id="userHistList" class="list-container"></div></div>
+        </div>
+
+        <div class="timer-box"><small>NEXT DRAW COUNTDOWN</small><br><b id="drawTimer">00:00:00</b></div>
+
+        <div class="res-grid">
+            <div class="res-item"><span>10:00 AM</span><b id="res10">--</b></div>
+            <div class="res-item"><span>01:00 PM</span><b id="res01">--</b></div>
+            <div class="res-item"><span>04:00 PM</span><b id="res04">--</b></div>
+            <div class="res-item"><span>07:00 PM</span><b id="res07">--</b></div>
+        </div>
+
+        <div class="bet-container">
+            <b style="color:var(--gold);">PLACE YOUR BET</b>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:10px;">
+                <input type="number" id="betNum" placeholder="No (00-99)">
+                <input type="number" id="betAmt" placeholder="Amount">
+            </div>
+            <select id="betDraw">
+                <option>10:00 AM</option><option>01:00 PM</option><option>04:00 PM</option><option>07:00 PM</option>
+            </select>
+            <button class="btn btn-gold" onclick="placeBet()">CONFIRM BET</button>
+        </div>
+
+        <button class="btn" style="background:#25D366; padding:15px;" onclick="window.open('https://wa.me/'+adminWA)">WHATSAPP HELP LINE</button>
+        <div style="color:#050505; cursor:pointer; margin-top:30px;" onclick="adminAuth()">.</div>
+    </div>
+
+    <div id="adminArea">
+        <h2 style="color:var(--gold);">ADMIN CONTROL PANEL</h2>
+        
+        <div class="card">
+            <b style="color:var(--blue); font-size:11px;">1. SETTINGS & RESULTS</b>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px; margin-top:5px;">
+                <select id="resTime"><option>10 AM</option><option>01 PM</option><option>04 PM</option><option>07 PM</option></select>
+                <input type="text" id="resVal" placeholder="Winner No">
+            </div>
+            <button class="btn btn-gold" onclick="postResult()">Post Result</button>
+            <hr style="border:0.5px solid #333; margin:10px 0;">
+            <input type="text" id="admWA" placeholder="WhatsApp Number">
+            <input type="text" id="admBank" placeholder="Deposit Bank Info">
+            <input type="text" id="admAcc" placeholder="Account Number">
+            <button class="btn btn-blue" onclick="saveAppSettings()">Update Info</button>
+        </div>
+
+        <div class="card">
+            <b style="color:var(--gold); font-size:11px;">2. LIVE DRAW BETS</b>
+            <button class="btn btn-blue" onclick="downloadBetPDF()" style="background:#444; margin:5px 0; font-size:9px;">Export Bets PDF</button>
+            <div id="admBetList" class="list-container" style="border-color:var(--gold);"></div>
+        </div>
+
+        <div class="card">
+            <b style="color:var(--blue); font-size:11px;">3. USER DATA & MANAGEMENT</b>
+            <button class="btn btn-green" onclick="downloadUserPDF()" style="margin:5px 0; font-size:9px;">Download All Users PDF</button>
+            <div id="admUserList" class="list-container" style="margin-bottom:10px;"></div>
+            
+            <div id="uDetBox" style="display:none; background:#000; padding:12px; margin-bottom:10px; border-radius:10px; text-align:left; border:1px solid #444;">
+                <div class="user-detail-row"><span>User ID:</span><b id="duID" style="color:var(--blue)">--</b></div>
+                <div class="user-detail-row"><span>Password:</span><b id="duPass" style="color:var(--gold)">--</b></div>
+                <div class="user-detail-row"><span>Bank:</span><b id="duBank">--</b></div>
+                <div class="user-detail-row"><span>Acc No:</span><b id="duAcc">--</b></div>
+                <div class="user-detail-row"><span>Balance:</span><b id="duBal" style="color:var(--green)">Rs 0</b></div>
+                <div id="duHistory" style="max-height:100px; overflow-y:auto; font-size:10px; margin-top:8px; color:#888;"></div>
+            </div>
+
+            <input type="text" id="tID" placeholder="User ID for Balance">
+            <select id="adjType">
+                <option value="Deposit">Deposit</option>
+                <option value="Withdraw">Withdraw</option>
+                <option value="Free Bonus">Free Bonus</option>
+                <option value="Lucky Win">Lucky Win</option>
+            </select>
+            <input type="number" id="adjA" placeholder="Amount (Rs)">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+                <button class="btn btn-green" onclick="adjBalance('plus')">+ ADD</button>
+                <button class="btn btn-red" onclick="adjBalance('minus')" style="background:var(--red)">- CUT</button>
+            </div>
+        </div>
+        <button class="btn btn-blue" onclick="location.reload()" style="background:#222; margin-bottom:50px;">EXIT ADMIN</button>
+    </div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://golden-lucky-bd73f-default-rtdb.firebaseio.com" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    let curID = "", adminWA = "", bankInfo = "", accNo = "", curBalance = 0;
+
+    window.onload = () => {
+        let savedID = localStorage.getItem("userID");
+        if(savedID) {
+            // سیکیورٹی چیک: کیا یہ آئی ڈی ڈیٹا بیس میں ہے؟
+            db.ref("users/"+savedID).once("value", snap => {
+                if(snap.exists()) {
+                    curID = savedID;
+                    showApp();
+                } else {
+                    logout();
+                }
+            });
+        } else {
+            toggleView('loginScreen', 'mainApp');
+        }
+
+        // ترتیبات اور نتائج لوڈ کریں
+        db.ref("settings").on("value", s => {
+            let d = s.val() || {};
+            adminWA = d.wa || ""; bankInfo = d.bank || ""; accNo = d.acc || "";
+        });
+        
+        db.ref("results").on("value", s => {
+            let r = s.val() || {};
+            document.getElementById('res10').innerText = r["10 AM"] || "--";
+            document.getElementById('res01').innerText = r["01 PM"] || "--";
+            document.getElementById('res04').innerText = r["04 PM"] || "--";
+            document.getElementById('res07').innerText = r["07 PM"] || "--";
+        });
+        setInterval(updateTimer, 1000);
+    };
+
+    function login() {
+        let id = document.getElementById('loginID').value.trim().toLowerCase();
+        let p = document.getElementById('loginPass').value;
+        if(!id || !p) return alert("Please enter ID and Password");
+        
+        db.ref("users/"+id).once("value", s => {
+            let u = s.val(); 
+            if(u && u.pass === p) { 
+                localStorage.setItem("userID", id); 
+                curID = id; 
+                showApp(); 
+            } else {
+                alert("Ghalat ID/Password!");
+            }
+        });
+    }
+
+    function register() {
+        let id = document.getElementById('regID').value.trim().toLowerCase();
+        let p = document.getElementById('regPass').value;
+        let b = document.getElementById('regBank').value;
+        let a = document.getElementById('regAcc').value;
+        if(!id || !p) return alert("Zaroori info bharein!");
+        
+        db.ref("users/"+id).once("value", snap => {
+            if(snap.exists()) return alert("User ID already exists!");
+            db.ref("users/"+id).set({ pass:p, balance:0, bank:b, acc:a }).then(() => { 
+                localStorage.setItem("userID", id); 
+                curID = id; 
+                showApp(); 
+            });
+        });
+    }
+
+    function showApp() {
+        toggleView('mainApp', 'loginScreen');
+        document.getElementById('displayID').innerText = curID.toUpperCase();
+        db.ref("users/"+curID).on("value", s => {
+            let u = s.val() || {}; 
+            curBalance = u.balance || 0;
+            document.getElementById('userBalance').innerText = curBalance;
+            let hDiv = document.getElementById('userHistList'); hDiv.innerHTML = "";
+            if(u.history) Object.values(u.history).reverse().forEach(i => {
+                hDiv.innerHTML += `<div style="border-bottom:1px solid #222; padding:5px;">${i.type} - Rs ${i.amt}</div>`;
+            });
+        });
+    }
+
+    // ایڈمن کے لیے یوزر ڈیٹا PDF ڈاؤن لوڈ فنکشن
+    function downloadUserPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        db.ref("users").once("value", snap => {
+            const rows = [];
+            snap.forEach(userSnap => {
+                const u = userSnap.val();
+                rows.push([
+                    userSnap.key.toUpperCase(),
+                    u.pass,
+                    u.bank || 'N/A',
+                    u.acc || 'N/A',
+                    "Rs " + (u.balance || 0)
+                ]);
+            });
+
+            doc.text("GOLDEN DRAW - ALL USERS DATA", 14, 15);
+            doc.autoTable({
+                head: [['User ID', 'Password', 'Bank', 'Acc No', 'Balance']],
+                body: rows,
+                startY: 20,
+                theme: 'grid'
+            });
+            doc.save("Golden_Draw_Users.pdf");
+        });
+    }
+
+    // پرانی بیٹس PDF والا فنکشن
+    function downloadBetPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        db.ref("bets").once("value", snap => {
+            const rows = [];
+            snap.forEach(uBets => {
+                uBets.forEach(b => {
+                    let d = b.val();
+                    rows.push([uBets.key.toUpperCase(), d.num, d.amt, d.draw, d.date]);
+                });
+            });
+            doc.text("GOLDEN DRAW - LIVE BETS", 14, 15);
+            doc.autoTable({
+                head: [['User ID', 'No', 'Amount', 'Draw', 'Date']],
+                body: rows,
+                startY: 20
+            });
+            doc.save("Live_Bets.pdf");
+        });
+    }
+
+    function updateTimer() {
+        const now = new Date(); const draws = ["10:00", "13:00", "16:00", "19:00"]; let next = null;
+        for(let t of draws) {
+            let d = new Date(); let [h,m] = t.split(":"); d.setHours(h,m,0);
+            if(d > now) { next = d; break; }
+        }
+        if(!next) { next = new Date(); next.setDate(now.getDate()+1); next.setHours(10,0,0); }
+        const diff = next - now;
+        const h = Math.floor(diff/3600000).toString().padStart(2,'0');
+        const m = Math.floor((diff%3600000)/60000).toString().padStart(2,'0');
+        const s = Math.floor((diff%60000)/1000).toString().padStart(2,'0');
+        document.getElementById('drawTimer').innerText = `${h}:${m}:${s}`;
+    }
+
+    function showDepositInfo() {
+        alert(`Deposit Details:\nBank: ${bankInfo}\nAcc No: ${accNo}\n\nPaise bhej kar screenshot WhatsApp karein.`);
+    }
+
+    function saveAppSettings() {
+        let wa = document.getElementById('admWA').value;
+        let bank = document.getElementById('admBank').value;
+        let acc = document.getElementById('admAcc').value;
+        db.ref("settings").update({ wa, bank, acc }).then(() => alert("Data Saved!"));
+    }
+
+    function placeBet() {
+        let num = document.getElementById('betNum').value;
+        let amt = parseInt(document.getElementById('betAmt').value);
+        let draw = document.getElementById('betDraw').value;
+        if(!num || isNaN(amt) || amt > curBalance || num.length > 2) return alert("Details Check Karein!");
+        db.ref("users/"+curID).update({ balance: curBalance - amt });
+        db.ref("bets/"+curID).push({ num, amt, draw, date: new Date().toLocaleString() });
+        db.ref("users/"+curID+"/history").push({ type: `Bet ${num} (${draw})`, amt: amt, date: new Date().toLocaleString() });
+        alert("Bet Lag gayi!");
+        document.getElementById('betNum').value = ""; document.getElementById('betAmt').value = "";
+    }
+
+    function adminAuth() { if(prompt("PIN:") === "100888") { toggleView('adminArea', 'mainApp'); loadAdm(); } }
+    
+    function loadAdm() {
+        db.ref("users").on("value", snap => {
+            let h = ""; snap.forEach(u => {
+                let d = u.val();
+                h += `<div onclick="viewUserDetail('${u.key}')" style="padding:10px; border-bottom:1px solid #222; display:flex; justify-content:space-between; cursor:pointer;">
+                    <span><b>${u.key.toUpperCase()}</b></span><span>Rs ${d.balance}</span>
+                </div>`;
+            });
+            document.getElementById('admUserList').innerHTML = h || "No Users Found";
+        });
+
+        db.ref("bets").on("value", snap => {
+            let draws = {"10:00 AM":[], "01:00 PM":[], "04:00 PM":[], "07:00 PM":[]};
+            snap.forEach(uBets => {
+                uBets.forEach(b => {
+                    let d = b.val(); if(draws[d.draw]) draws[d.draw].push({id: uBets.key, ...d});
+                });
+            });
+            let html = "";
+            for(let time in draws) {
+                html += `<div class="draw-header">${time}</div>`;
+                draws[time].forEach(b => {
+                    html += `<div style="padding:5px; border-bottom:1px solid #111;">${b.id.toUpperCase()} -> No: <b>${b.num}</b> (Rs ${b.amt})</div>`;
+                });
+            }
+            document.getElementById('admBetList').innerHTML = html || "No bets yet.";
+        });
+    }
+
+    function viewUserDetail(id) {
+        db.ref("users/"+id).once("value", s => {
+            let u = s.val(); document.getElementById('tID').value = id;
+            document.getElementById('duID').innerText = id.toUpperCase();
+            document.getElementById('duPass').innerText = u.pass;
+            document.getElementById('duBank').innerText = u.bank || "N/A";
+            document.getElementById('duAcc').innerText = u.acc || "N/A";
+            document.getElementById('duBal').innerText = "Rs " + u.balance;
+            document.getElementById('uDetBox').style.display = 'block';
+            let h = ""; if(u.history) Object.values(u.history).reverse().forEach(i => { h += `<div>${i.type}: Rs ${i.amt}</div>`; });
+            document.getElementById('duHistory').innerHTML = h || "No Transaction History";
+        });
+    }
+
+    function adjBalance(mode) {
+        let id = document.getElementById('tID').value.toLowerCase();
+        let amt = parseInt(document.getElementById('adjA').value);
+        let type = document.getElementById('adjType').value;
+
+        if(!id || isNaN(amt)) return alert("User ID aur Amount sahi se likhein!");
+
+        db.ref("users/"+id).once("value", s => {
+            if(!s.exists()) return alert("User nahi mila!");
+            
+            let currentBal = s.val().balance || 0;
+            let nb = (mode === 'plus') ? (currentBal + amt) : (currentBal - amt);
+            
+            db.ref("users/"+id).update({ balance: nb });
+            
+            // ہسٹری میں ریکارڈ شامل کرنا
+            db.ref("users/"+id+"/history").push({ 
+                type: type, 
+                amt: amt, 
+                date: new Date().toLocaleString() 
+            });
+            
+            alert("Balance Updated Successfully!");
+            document.getElementById('adjA').value = ""; // Amount field khali karna
+        });
+    }
+
+    function postResult() {
+        let time = document.getElementById('resTime').value;
+        let val = document.getElementById('resVal').value;
+        
+        if(!val) return alert("Result Number likhein!");
+        
+        db.ref("results/" + time).set(val);
+        alert("Result " + time + " ke liye Post ho gaya!");
+        document.getElementById('resVal').value = "";
+    }
+
+    function toggleView(s, h) { 
+        document.getElementById(s).style.display = 'block'; 
+        document.getElementById(h).style.display = 'none'; 
+    }
+    
+    function toggleHistory() { 
+        let b = document.getElementById('userHistoryBox'); 
+        b.style.display = (b.style.display === 'none' ? 'block' : 'none'); 
+    }
+    
+    function logout() { 
+        localStorage.removeItem("userID"); 
+        location.reload(); 
+    }
+</script>
+</body>
+</html>
